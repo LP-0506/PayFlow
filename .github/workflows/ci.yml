@@ -9,10 +9,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   detect:
     name: Detect build setup
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       build_tool: ${{ steps.scan.outputs.build_tool }}
       build_dir: ${{ steps.scan.outputs.build_dir }}
@@ -47,6 +52,7 @@ jobs:
     name: Build and test
     needs: detect
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
       - name: Nothing to build yet
@@ -74,6 +80,7 @@ jobs:
     name: Validate Compose file
     needs: detect
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
       - name: No Compose file yet
