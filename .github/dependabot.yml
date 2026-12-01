@@ -44,3 +44,12 @@ updates:
     weekly-maven:
       patterns:
       - '*'
+- package-ecosystem: pip
+  directory: /ops/tests
+  schedule:
+    interval: weekly
+  open-pull-requests-limit: 1
+  groups:
+    weekly-pip:
+      patterns:
+      - '*'
