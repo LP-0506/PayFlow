@@ -20,3 +20,13 @@ The gateway is a mock, so "exactly once" here means exactly-once effect through
 idempotency and deduplication, not a guarantee from Kafka alone.
 Correlation ID appears in HTTP request logs but is not propagated to Kafka consumers.
 Latency target (p95 under 200 ms at 50 rps) was not measured.
+
+## How to run
+1. Install JDK 17 and Apache Kafka 4.x.
+2. Start Kafka: run `kafka-server-start.bat` with `config/server.properties`.
+3. In `payment-pipeline/payment-pipeline`, start the app with `mvnw spring-boot:run`.
+4. Create an order:
+   `POST http://localhost:8080/orders` with header `Idempotency-Key: demo-1`
+   and body `{"customerId":"c1","amount":499.00,"currency":"INR"}`
+5. Read its status: `GET http://localhost:8080/orders/{id}` (becomes PAID after a few seconds).
+6. Check consistency: `GET http://localhost:8080/reconciliation` (expect `mismatchCount: 0`).
