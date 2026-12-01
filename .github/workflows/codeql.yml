@@ -11,10 +11,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   detect:
     name: Detect Java sources
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     outputs:
       has_java: ${{ steps.scan.outputs.has_java }}
     steps:
@@ -33,6 +38,7 @@ jobs:
     needs: detect
     if: needs.detect.outputs.has_java == 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - run: echo "::notice::No Java sources in the repository yet. CodeQL analysis activates automatically when Java code lands."
 
@@ -41,6 +47,7 @@ jobs:
     needs: detect
     if: needs.detect.outputs.has_java == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       actions: read
       contents: read
