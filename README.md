@@ -1,5 +1,9 @@
 # Payment Pipeline
 
+[![CI](https://github.com/LP-0506/PayFlow/actions/workflows/ci.yml/badge.svg)](https://github.com/LP-0506/PayFlow/actions/workflows/ci.yml)
+[![Security](https://github.com/LP-0506/PayFlow/actions/workflows/security.yml/badge.svg)](https://github.com/LP-0506/PayFlow/actions/workflows/security.yml)
+[![CodeQL](https://github.com/LP-0506/PayFlow/actions/workflows/codeql.yml/badge.svg)](https://github.com/LP-0506/PayFlow/actions/workflows/codeql.yml)
+
 Idempotent, crash-safe payment pipeline built to production patterns.
 
 ## How it works
