@@ -1,0 +1,7 @@
+# Default: the repository owner reviews everything.
+* @LP-0506
+
+# DevOps side: CI/CD, security and ops are maintained with Lucifer-Newstar.
+/.github/ @LP-0506 @Lucifer-Newstar
+/ops/ @LP-0506 @Lucifer-Newstar
+/compose.yml @LP-0506 @Lucifer-Newstar
