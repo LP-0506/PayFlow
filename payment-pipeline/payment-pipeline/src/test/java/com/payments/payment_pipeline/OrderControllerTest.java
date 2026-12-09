@@ -30,9 +30,7 @@ class OrderControllerTest {
     @BeforeEach
     void setUp() {
         service = mock(OrderService.class);
-        mvc = MockMvcBuilders.standaloneSetup(new OrderController(service))
-                .setControllerAdvice(new GlobalExceptionHandler())
-                .build();
+        mvc = MockMvcBuilders.standaloneSetup(new OrderController(service)).build();
         order = new Order("c1", new BigDecimal("499.00"), "INR", "key-1");
     }
 
