@@ -29,7 +29,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
         "spring.kafka.consumer.auto-offset-reset=earliest",
         "gateway.failure-rate=0.0"
 })
-@EmbeddedKafka(partitions = 1, topics = {"order-created", "order-created.DLT"})
+@EmbeddedKafka(partitions = 1, topics = {"order-created", "order-created-dlt"})
 @DirtiesContext
 class FailureHandlingTest {
 
@@ -115,7 +115,7 @@ class FailureHandlingTest {
 
         boolean found = false;
         try (KafkaConsumer<String, String> consumer = new KafkaConsumer<>(props)) {
-            consumer.subscribe(List.of("order-created.DLT"));
+            consumer.subscribe(List.of("order-created-dlt"));
             long deadline = System.currentTimeMillis() + 30_000;
             while (!found && System.currentTimeMillis() < deadline) {
                 ConsumerRecords<String, String> records = consumer.poll(Duration.ofMillis(500));
@@ -126,6 +126,6 @@ class FailureHandlingTest {
                 }
             }
         }
-        assertTrue(found, "Message was not found in order-created.DLT");
+        assertTrue(found, "Message was not found in order-created-dlt");
     }
 }
