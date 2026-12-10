@@ -32,7 +32,13 @@ public class PaymentWorker {
             log.error("Bad message: {}", message);
             return;
         }
-        UUID id = UUID.fromString(m.group(1));
+        UUID id;
+        try {
+            id = UUID.fromString(m.group(1));
+        } catch (IllegalArgumentException e) {
+            log.error("Bad order id in message, skipping: {}", message);
+            return;
+        }
         repo.findById(id).ifPresentOrElse(this::process,
                 () -> log.warn("Order {} not found, skipping", id));
     }
