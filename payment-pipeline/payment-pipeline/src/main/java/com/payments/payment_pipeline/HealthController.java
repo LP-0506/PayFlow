@@ -1,0 +1,20 @@
+package com.payments.payment_pipeline;
+
+import java.util.Map;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class HealthController {
+
+    private final OrderRepository orders;
+
+    public HealthController(OrderRepository orders) {
+        this.orders = orders;
+    }
+
+    @GetMapping("/health")
+    public Map<String, Object> health() {
+        return Map.of("status", "UP", "orders", orders.count());
+    }
+}
