@@ -46,7 +46,7 @@ kubectl -n payflow-demo set image deployment/payment-pipeline app=payflow-runtim
 if kubectl -n payflow-demo rollout status deployment/payment-pipeline --timeout=25s; then
   echo 'Bad rollout unexpectedly succeeded'; exit 1
 fi
-bash ops/scripts/rollback.sh "$context" payflow-demo order-service "$revision" --apply
+bash ops/scripts/rollback.sh "$context" payflow-demo payment-pipeline "$revision" --apply
 kubectl -n payflow-demo rollout status deployment/payment-pipeline --timeout=180s
 test "$(kubectl -n payflow-demo get deployment/payment-pipeline -o jsonpath='{.spec.template.spec.containers[0].image}')" = payflow-runtime-fixture:ci
 # Denial under restricted Pod Security admission.
