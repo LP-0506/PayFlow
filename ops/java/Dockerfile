@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
-FROM eclipse-temurin:21-jre-jammy
+# Runtime image for the application jar produced by ops/scripts/package-service.sh.
+# The application POM targets Java 17, so the runtime is a Java 17 JRE.
+FROM eclipse-temurin:17-jre-jammy
 ARG JAR_FILE=target/app.jar
 WORKDIR /app
 COPY --chown=10001:10001 ${JAR_FILE} /app/app.jar
