@@ -1,0 +1,14 @@
+# Keep line endings predictable across platforms.
+# mvnw reads .mvn/wrapper/maven-wrapper.properties line by line and dies with
+# "cannot read distributionUrl property" if that file has CRLF line endings or
+# no trailing newline, so wrapper and shell files are pinned to LF here.
+* text=auto
+*.properties text eol=lf
+*.sh text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+mvnw text eol=lf
+mvnw.cmd text eol=crlf
+Dockerfile text eol=lf
