@@ -1,4 +1,4 @@
-# Local infrastructure and Java handoff
+# Local infrastructure and application handoff
 
 ## Endpoints
 
@@ -7,45 +7,70 @@
 | Java process on the host | `localhost:5432/payflow` | `localhost:29092` |
 | Compose service | `postgres:5432/payflow` | `kafka:9092` |
 
-Database/application user: `payflow` (not a superuser). A separate bootstrap `postgres` user owns administration; a separate `payflow_monitor` role has `pg_monitor` access for the exporter. The generated password is mounted as a Compose secret. The Kafka 4.4 KRaft broker has four explicit topics, each with three partitions: `orders.created`, `payments.completed`, `payments.failed`, `payments.dlq`. Auto-creation is off. One broker and replication factor one are intentional **local-only** settings, not high availability.
+Database/application user: `payflow` (not a superuser). A separate bootstrap `postgres` user owns
+administration; a separate `payflow_monitor` role has `pg_monitor` access for the exporter. The generated
+password is mounted as a Compose secret.
 
-Local data lives in named volumes. Neither `.local/` nor `.env` is committed. Compose secret files are not encrypted at rest. The initialization script will not overwrite existing passwords. Changing a password file does not rotate an existing PostgreSQL role or an existing Grafana admin account. Change those through the product's supported mechanism, or recreate only a disposable volume.
+Kafka 4.4 runs in KRaft mode with auto-creation off. Two topics matter: `order-created`, which the outbox
+relay publishes to and the payment worker consumes in group `payment-worker`, and `order-created-dlt`, which
+receives a message after five failed attempts. The `topic-init` service creates both with three partitions.
+Neither can be created on demand: with auto-creation off, a missing `order-created` blocks every order and a
+missing `order-created-dlt` silently loses dead letters. One broker and replication factor one are
+deliberate **local-only** settings, not high availability.
 
-## Runtime contract to agree with the Java developer
+Local data lives in named volumes. Neither `.local/` nor `.env` is committed. Compose secret files are not
+encrypted at rest. The initialization script will not overwrite existing passwords. Changing a password file
+does not rotate an existing PostgreSQL role or an existing Grafana admin account. Change those through the
+product's supported mechanism, or recreate only a disposable volume.
 
-Each long-running service produces one executable Java 21 jar, listens on port 8080, runs as UID/GID 10001 and writes only to `/tmp`. Configure graceful shutdown. Worker and reconciler also need an HTTP management listener for health checks. If the reconciler becomes a scheduled one-shot job instead, replace its Deployment with a CronJob rather than faking readiness.
+## Application runtime contract
 
-Spring Boot Actuator with Micrometer Prometheus must expose:
+The application is one Spring Boot process in `payment-pipeline/payment-pipeline`. It targets Java 17
+(`java.version` in its POM; the Maven wrapper pins Maven 3.9.11). The image built by `ops/java/Dockerfile` is a
+Java 17 JRE, runs as UID/GID 10001 and needs no writable path except `/tmp`.
+
+Spring Boot Actuator with Micrometer Prometheus exposes:
 
 - `/actuator/health/liveness` for process health. Do not include external systems in liveness.
-- `/actuator/health/readiness` for ability to serve the service's work. Define dependency checks in application configuration.
-- `/actuator/prometheus` on the internal management interface. Do not expose credentials, config or environment endpoints.
+- `/actuator/health/readiness` for ability to serve the service's work.
+- `/actuator/prometheus` for scraping. The exposure list is set through
+  `MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE`; the liveness and readiness groups exist because
+  `MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED` is `true`.
 
-Configuration accepted by the platform: `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD`, `SPRING_KAFKA_BOOTSTRAP_SERVERS`. Compose supplies the password through Spring's config-tree import instead of a plaintext YAML value. `PAYFLOW_GATEWAY_BASE_URL` is a **proposed application-specific property**; her code must bind it explicitly or the platform must adapt to the actual property. It is not claimed to be implemented.
+Configuration is accepted through the environment, using standard Spring Boot binding, so the platform needs
+no application code change: `SERVER_PORT`, `SPRING_KAFKA_BOOTSTRAP_SERVERS`,
+`MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE`, `MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED`,
+`MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS`, `SERVER_SHUTDOWN`, and `GATEWAY_FAILURE_RATE` (mock gateway failure
+probability, 0.0 to 1.0).
 
-Use a mock payment gateway only. No real customer data or payment credentials belong in this demonstration. Database migrations and application-ledger assertions are owned with the Java developer; the platform does not create business tables.
+`SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `SPRING_DATASOURCE_PASSWORD` are accepted by Spring
+Boot, but the application POM has no PostgreSQL driver, so the app stays on its in-memory H2 default. When the
+driver lands, the overlay in `ops/compose/apps.yml` needs those variables, the `postgres_password` secret and a
+dependency on Postgres being healthy; the comment at the top of that file lists them.
 
-## Package real services
+Use a mock payment gateway only. No real customer data or payment credentials belong in this demonstration.
+
+## Package and run the application in Compose
 
 ```sh
-bash ops/scripts/package-service.sh ./order-service payflow/order-service:local
+export PAYFLOW_IMAGE=payflow/payment-pipeline:local
+bash ops/scripts/package-service.sh payment-pipeline/payment-pipeline "$PAYFLOW_IMAGE"
+python3 ops/scripts/init-local.py
+docker compose -f compose.yml -f ops/compose/apps.yml up -d payment-pipeline
 ```
 
-Repeat using each actual service directory and an explicit image name. Maven `verify` or Gradle `build` must pass first. The script refuses missing builds and ambiguous jars. It will not substitute the runtime test fixture for her application. Maven/Gradle wrappers and their integrity settings should be committed by the application owner.
+`package-service.sh` runs the application's own tests, refuses a missing or ambiguous jar, and builds
+`ops/java/Dockerfile` with the jar. The overlay is one service because the application is one module, and it
+fails fast if `PAYFLOW_IMAGE` is unset. It replaces Prometheus's config with `ops/monitoring/prometheus-apps.yml`,
+which adds `payment-pipeline:8080` on `/actuator/prometheus` as a scrape target.
 
-The separate application overlay intentionally fails until all four real image names are supplied:
+Verification status: the image build and the application tests run in CI (`containers.yml`), and the Kafka path
+was run by hand against a real Kafka 4.4 broker with auto-creation off. The Compose overlay itself has not been
+run end to end: treat it as reviewed, not executed.
 
-```sh
-export ORDER_SERVICE_IMAGE=payflow/order-service:local
-export PAYMENT_WORKER_IMAGE=payflow/payment-worker:local
-export MOCK_GATEWAY_IMAGE=payflow/mock-gateway:local
-export RECONCILER_IMAGE=payflow/reconciler:local
-docker compose -f compose.yml -f ops/compose/apps.yml config --quiet
-docker compose -f compose.yml -f ops/compose/apps.yml up -d
-```
+Role initialization runs only on a new PostgreSQL volume. An older development volume created before this
+layout needs a deliberate role migration or a disposable-volume reset. Never reset a volume with data you
+need.
 
-This is a future handoff command, not evidence of current PayFlow service readiness. The base infrastructure starts independently today. There is deliberately no script claiming one charge from 100 requests until a trustworthy gateway ledger endpoint or SQL contract exists. Repeated HTTP 200s alone cannot prove no double charge.
-
-Role initialization runs only on a new PostgreSQL volume. An older development volume created before this layout needs a deliberate role migration or a disposable-volume reset. Never reset a volume with data you need.
-
-The platform selects Kafka 4.4 before any application code exists. Agree a compatible Spring Kafka client with the Java developer and run her producer/consumer tests against this exact broker. Do not infer client compatibility from the infrastructure-only console round trip.
+The platform selects Kafka 4.4. Run the application's producer and consumer tests against this broker rather
+than inferring client compatibility from an open port.
