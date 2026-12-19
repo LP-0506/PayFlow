@@ -19,12 +19,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - name: Validate application overlay without pretending application images exist
+      - name: Validate application overlay without pretending an application image exists
         env:
-          ORDER_SERVICE_IMAGE: validation-only/order:unbuilt
-          PAYMENT_WORKER_IMAGE: validation-only/worker:unbuilt
-          MOCK_GATEWAY_IMAGE: validation-only/gateway:unbuilt
-          RECONCILER_IMAGE: validation-only/reconciler:unbuilt
+          PAYFLOW_IMAGE: validation-only/payment-pipeline:unbuilt
         run: docker compose -f compose.yml -f ops/compose/apps.yml config --quiet
       - name: SQL, Kafka, backup restore and monitoring
         run: bash ops/tests/compose-smoke.sh
