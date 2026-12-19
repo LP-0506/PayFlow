@@ -5,16 +5,7 @@ resources:
 - ../base
 - namespace.yml
 images:
-- name: payflow/order-service
-  newName: payflow-runtime-fixture
-  newTag: ci
-- name: payflow/payment-worker
-  newName: payflow-runtime-fixture
-  newTag: ci
-- name: payflow/mock-gateway
-  newName: payflow-runtime-fixture
-  newTag: ci
-- name: payflow/reconciler
+- name: payflow/payment-pipeline
   newName: payflow-runtime-fixture
   newTag: ci
 secretGenerator:
