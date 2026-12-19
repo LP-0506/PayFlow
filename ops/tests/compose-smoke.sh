@@ -6,7 +6,7 @@ docker compose config --quiet
 docker compose up -d --wait --wait-timeout 240 postgres kafka postgres-exporter prometheus grafana
 docker compose run --rm topic-init
 test "$(docker compose exec -T postgres psql -U payflow -d payflow -tAc 'SELECT rolsuper FROM pg_roles WHERE rolname = current_user')" = f
-for topic in orders.created payments.completed payments.failed payments.dlq; do
+for topic in order-created order-created-dlt; do
   docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --describe --topic "$topic"
 done
 # Real SQL write, backup, delete, restore and restart persistence.
@@ -14,7 +14,7 @@ docker compose exec -T postgres psql -U payflow -d payflow -v ON_ERROR_STOP=1 -c
 backup=$(bash ops/scripts/backup-postgres.sh --path-only)
 docker compose exec -T postgres psql -U payflow -d payflow -v ON_ERROR_STOP=1 -c 'DROP TABLE ops_probe;'
 cat "$backup" | docker compose exec -T postgres pg_restore -U payflow -d payflow --clean --if-exists --exit-on-error
-printf 'platform-smoke\n' | docker compose exec -T kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic orders.created
+printf 'platform-smoke\n' | docker compose exec -T kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server kafka:9092 --topic order-created
 docker compose restart postgres kafka
 for i in $(seq 1 60); do
   if docker compose exec -T postgres pg_isready -U payflow -d payflow && docker compose exec -T kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list; then break; fi
@@ -22,7 +22,7 @@ for i in $(seq 1 60); do
 done
 test "$(docker compose exec -T postgres psql -U payflow -d payflow -tAc 'SELECT note FROM ops_probe WHERE id=1')" = durable
 # Producer -> broker disk -> consumer, not merely an open TCP port.
-docker compose exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic orders.created --from-beginning --max-messages 1 --timeout-ms 30000 | grep platform-smoke
+docker compose exec -T kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic order-created --from-beginning --max-messages 1 --timeout-ms 30000 | grep platform-smoke
 curl --fail --retry 20 --retry-all-errors --retry-delay 3 http://localhost:9090/-/ready
 curl --fail --retry 20 --retry-all-errors --retry-delay 3 http://localhost:3000/api/health
 # Wait for the actual exporter-backed metric, not an empty successful query.

@@ -14,6 +14,6 @@ with sync_playwright() as p:
     page.wait_for_timeout(4000)
     Path('.local/evidence').mkdir(parents=True,exist_ok=True)
     page.screenshot(path='.local/evidence/grafana-dashboard.png',full_page=True)
-    assert page.get_by_text('Reconciliation mismatches',exact=True).count() == 1
+    assert page.get_by_text('JVM heap used',exact=True).count() == 1
     browser.close()
-print('Captured actual Grafana dashboard; business panels are expected to have no data.')
+print('Captured actual Grafana dashboard; panels show only metrics the application exports.')
