@@ -14,20 +14,22 @@ groups:
         labels: {severity: warning}
         annotations:
           summary: A configured monitoring target is unavailable
-  - name: payflow-contract
+  # These rules use only metrics the application actually exports on
+  # /actuator/prometheus: http_server_requests_seconds_count/_max. There are no
+  # rules for orders accepted, duplicates blocked, dead-letter depth, retry rate
+  # or reconciliation mismatches, because the application does not export those
+  # metrics yet. See docs/ops/KNOWN_GAPS.md.
+  - name: payflow-app
     rules:
-      - alert: PayFlowDeadLetters
-        expr: payflow_dlq_depth > 0
-        for: 2m
-        labels: {severity: warning}
-        annotations: {summary: Payments require manual DLQ review}
-      - alert: PayFlowStuckOrders
-        expr: payflow_pending_oldest_age_seconds > 300
+      - alert: PayFlowServerErrors
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) > 0
         for: 5m
         labels: {severity: warning}
-        annotations: {summary: A pending order exceeded the proposed five-minute objective}
-      - alert: PayFlowReconciliationMismatch
-        expr: payflow_reconciliation_mismatches > 0
-        for: 2m
-        labels: {severity: critical}
-        annotations: {summary: Payment ledger and orders disagree}
+        annotations:
+          summary: PayFlow is returning 5xx responses
+      - alert: PayFlowSlowRequests
+        expr: max by (uri) (http_server_requests_seconds_max) > 2
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: A PayFlow endpoint took longer than two seconds

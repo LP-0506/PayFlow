@@ -16,7 +16,4 @@ scrape_configs:
   metrics_path: /actuator/prometheus
   static_configs:
   - targets:
-    - order-service:8080
-    - payment-worker:8080
-    - mock-gateway:8080
-    - reconciler:8080
+    - payment-pipeline:8080
