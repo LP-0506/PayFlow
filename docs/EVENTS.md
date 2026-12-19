@@ -1,5 +1,10 @@
 # Event Schemas (draft)
 
+> Implementation status (2026-12-19): the application publishes one event type on one topic,
+> `order-created`, and dead letters go to `order-created-dlt`. The four-topic schema below is the target
+> design, not what runs today. See [ops/KNOWN_GAPS.md](ops/KNOWN_GAPS.md).
+
+
 All events are JSON with a common envelope: `eventId`, `type`, `occurredAt`, `correlationId`, `data`.
 
 | Topic | Key | Producer | Consumer |

@@ -35,6 +35,13 @@ Client
 
 The full Mermaid set lives in [uml/](uml/README.md): [component](uml/component.md), [happy-path sequence](uml/sequence-happy-path.md), [duplicate-request sequence](uml/sequence-duplicate-request.md), [failure and DLQ sequence](uml/sequence-failure-dlq.md), [order state machine](uml/order-state.md), [data model](uml/data-model.md) and [deployment](uml/deployment.md). Update them in the same change as any design change.
 
+## Current implementation
+
+The code is one Spring Boot module, `payment-pipeline/payment-pipeline`. A single process owns the REST API,
+the outbox relay, the payment worker and the scheduled reconciler, and it publishes to one topic,
+`order-created`, with dead letters on `order-created-dlt`. The service split below is the target design; each
+row marked Java dev would become its own deployment only if the application is split.
+
 ## Services
 
 | Service | Responsibility | Owner |
