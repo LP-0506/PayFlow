@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Payment Pipeline Dashboard</title>
+<style>
+:root{
+  --paper:#f3f5f8; --ink:#13202f; --muted:#5f6f82; --rule:#d5dce5; --panel:#ffffff;
+  --paid:#177a52; --pending:#b87a06; --review:#c23b2e; --failed:#6b7785; --accent:#1c4f8f;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{--paper:#0d131a; --ink:#e7edf4; --muted:#92a1b2; --rule:#26313d; --panel:#141c25;
+    --paid:#3fd18f; --pending:#f2b53a; --review:#ff6f61; --failed:#9aa8b6; --accent:#7db0f2; color-scheme:dark;}
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:28px 20px 48px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:14px;justify-content:space-between;padding-bottom:18px;border-bottom:1px solid var(--rule)}
+h1{margin:0;font-size:22px;font-weight:650;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px}
+button{font:inherit;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:6px;padding:8px 14px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.strip{margin:26px 0 10px;display:flex;height:26px;border-radius:5px;overflow:hidden;background:var(--rule)}
+.strip i{display:block;height:100%;transition:width .5s}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px 24px;padding-bottom:22px;border-bottom:1px solid var(--rule)}
+.legend b{display:block;font-size:34px;line-height:1.1;font-variant-numeric:tabular-nums;font-weight:650}
+.legend span{color:var(--muted);font-size:13px}
+.legend .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.grid{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(240px,1fr);gap:36px;margin-top:24px}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+h2{margin:0 0 10px;font-size:15px;font-weight:650}
+.wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--muted);font-size:12.5px;padding:6px 10px 6px 0;border-bottom:1px solid var(--rule)}
+td{padding:9px 10px 9px 0;border-bottom:1px solid var(--rule);white-space:nowrap}
+td.num{text-align:right;font-variant-numeric:tabular-nums;padding-right:16px}
+th.num{text-align:right;padding-right:16px}
+.id{font-family:Consolas,monospace;font-size:13px;color:var(--muted)}
+.pill{font-size:12.5px;font-weight:600;padding:2px 9px;border-radius:99px;border:1px solid currentColor}
+.PAID{color:var(--paid)}.PENDING{color:var(--pending)}.NEEDS_REVIEW{color:var(--review)}.FAILED{color:var(--failed)}
+.check{padding:12px 0;border-bottom:1px solid var(--rule)}
+.check strong{display:block}
+.ok{color:var(--paid)}.bad{color:var(--review)}
+.check ul{margin:6px 0 0;padding-left:18px;font-size:13px}
+.empty{color:var(--muted);padding:18px 0}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Payment Pipeline</h1>
+      <div class="sub" id="updated">Connecting...</div>
+    </div>
+    <button id="new">Create test order</button>
+  </header>
+
+  <div class="strip" id="strip" role="img" aria-label="Share of orders by status"></div>
+  <div class="legend" id="legend"></div>
+
+  <div class="grid">
+    <section>
+      <h2>Latest orders</h2>
+      <div class="wrap" id="orders"></div>
+    </section>
+    <section>
+      <h2>System checks</h2>
+      <div class="check" id="health"></div>
+      <div class="check" id="recon"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STATUSES = [['PAID','Paid','--paid'],['PENDING','Pending','--pending'],['NEEDS_REVIEW','Needs review','--review'],['FAILED','Failed','--failed']];
+
+async function getJson(url){
+  const r = await fetch(url);
+  if(!r.ok) throw new Error(url + ' returned ' + r.status);
+  return r.json();
+}
+
+function renderCounts(d){
+  const total = d.total;
+  $('strip').innerHTML = STATUSES.map(([k,,v]) =>
+    `<i style="width:${total ? (d.counts[k]/total*100) : 0}%;background:var(${v})"></i>`).join('');
+  $('legend').innerHTML =
+    `<div><b>${total}</b><span>All orders</span></div>` +
+    STATUSES.map(([k,label,v]) =>
+      `<div><b>${d.counts[k]}</b><span><span class="dot" style="background:var(${v})"></span>${label}</span></div>`).join('');
+}
+
+function renderOrders(list){
+  if(!list.length){ $('orders').innerHTML = '<div class="empty">No orders yet. Select "Create test order" to send one through the pipeline.</div>'; return; }
+  $('orders').innerHTML = '<table><thead><tr><th>Order</th><th>Customer</th><th class="num">Amount</th><th>Status</th><th>Created</th></tr></thead><tbody>' +
+    list.map(o => `<tr><td class="id">${esc(o.id.slice(0,8))}</td><td>${esc(o.customerId)}</td>` +
+      `<td class="num">${esc(o.amount)} ${esc(o.currency)}</td>` +
+      `<td><span class="pill ${esc(o.status)}">${esc(o.status.replace('_',' ').toLowerCase())}</span></td>` +
+      `<td>${esc(new Date(o.createdAt).toLocaleTimeString())}</td></tr>`).join('') + '</tbody></table>';
+}
+
+function renderHealth(res){
+  const up = res.status === 'fulfilled' && res.value.status === 'UP';
+  $('health').innerHTML = `<strong class="${up ? 'ok' : 'bad'}">Application ${up ? 'is up' : 'is not healthy'}</strong>` +
+    `<span class="sub">${up ? 'Health endpoint reports UP.' : 'Check the application log and that Kafka is running.'}</span>`;
+}
+
+function renderRecon(res){
+  if(res.status !== 'fulfilled'){ $('recon').innerHTML = '<strong class="bad">Reconciliation unavailable</strong>'; return; }
+  const r = res.value;
+  $('recon').innerHTML = r.mismatchCount === 0
+    ? '<strong class="ok">Orders match the ledger</strong><span class="sub">Reconciliation found 0 mismatches.</span>'
+    : `<strong class="bad">${r.mismatchCount} mismatch${r.mismatchCount === 1 ? '' : 'es'} found</strong><ul>${r.mismatches.map(m => `<li>${esc(m)}</li>`).join('')}</ul>`;
+}
+
+async function refresh(){
+  const [d, h, r] = await Promise.allSettled([getJson('/api/dashboard'), getJson('/actuator/health'), getJson('/reconciliation')]);
+  if(d.status === 'fulfilled'){
+    renderCounts(d.value); renderOrders(d.value.recent);
+    $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString() + '. Refreshes every 5 seconds.';
+  } else {
+    $('updated').textContent = 'Cannot reach the application. Is it running on this address?';
+  }
+  renderHealth(h); renderRecon(r);
+}
+
+$('new').onclick = async () => {
+  const b = $('new'); b.disabled = true;
+  try {
+    await fetch('/orders', {method:'POST',
+      headers:{'Content-Type':'application/json','Idempotency-Key':'dash-' + Date.now()},
+      body: JSON.stringify({customerId:'demo', amount:Number((Math.random()*900+100).toFixed(2)), currency:'INR'})});
+  } catch(e) {}
+  b.disabled = false; refresh();
+};
+
+refresh(); setInterval(refresh, 5000);
+</script>
+</body>
+</html>
