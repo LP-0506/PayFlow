@@ -53,7 +53,9 @@ services:
     entrypoint: [/bin/bash, -ec]
     command:
       - |
-        for topic in orders.created payments.completed payments.failed payments.dlq; do
+        # order-created is published by the outbox relay; the dead-letter publisher
+        # writes to order-created-dlt. Auto-creation is off, so both must exist.
+        for topic in order-created order-created-dlt; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic "$$topic" --partitions 3 --replication-factor 1
         done
     restart: "no"
