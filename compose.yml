@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:17.12-alpine3.24@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    image: postgres:17.12-alpine3.24@sha256:b1a82bbd00d3a590fa07ae000cf6043af30b41589fe4d1bfc758239d5ea610d7
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: postgres
@@ -75,7 +75,7 @@ services:
     security_opt: [no-new-privileges:true]
     mem_limit: 128m
   prometheus:
-    image: prom/prometheus:v3.16.0@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=7d]
     volumes:
       - ./ops/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
